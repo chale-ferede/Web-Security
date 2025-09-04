@@ -89,10 +89,10 @@
 						<tbody>
 							{% for customer in customers %}
 							<tr>
-								<td>{{ customer.first_name }}</td>
-								<td>{{ customer.last_name }}</td>
-								<td>{{ customer.email }}</td>
-								<td>{{ customer.phone }}</td>
+								<td>{{ customer.first_name|escape }}</td>
+								<td>{{ customer.last_name|escape }}</td>
+								<td>{{ customer.email|escape }}</td>
+								<td>{{ customer.phone|escape }}</td>
 								<td>{{ customer.created_at|date:"d/m/Y H:i" }}</td>
 							</tr>
 							{% endfor %}

@@ -4,6 +4,7 @@ import hmac
 import hashlib
 import secrets
 from functools import wraps
+import logging
 
 from django.shortcuts import render, redirect
 from django.contrib import messages
@@ -13,6 +14,12 @@ from django.contrib.auth import logout
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db import IntegrityError
+from django.utils.html import escape
+from django.core.exceptions import ValidationError
+from django_ratelimit.decorators import ratelimit
+
+# Set up logging
+logger = logging.getLogger(__name__)
 
 from .forms import RegisterForm, LoginForm, ChangePasswordForm, CustomerForm, ForgotPasswordForm, ResetPasswordForm
 from .models import SecureUser, Customer, PasswordResetToken
@@ -44,6 +51,7 @@ def is_valid_password(password, config):
         return False
     return True
 
+@ratelimit(key='ip', rate='3/h', method='POST', block=True)
 def register_view(request):
     config = load_config()
 
@@ -74,6 +82,7 @@ def register_view(request):
 
     return render(request, 'accounts/register.html', {'form': form})
 
+@ratelimit(key='ip', rate='5/m', method='POST', block=True)
 def login_view(request):
     config = load_config()
     max_attempts = config.get("login_attempts_limit", 3)
@@ -83,14 +92,19 @@ def login_view(request):
     if request.method == 'POST' and form.is_valid():
         username = form.cleaned_data['username']
         password = form.cleaned_data['password']
+        
+        # Log login attempt
+        logger.info(f"Login attempt for username: {username} from IP: {request.META.get('REMOTE_ADDR')}")
 
         try:
             user = SecureUser.objects.get(username=username)
         except SecureUser.DoesNotExist:
-            messages.error(request, "User not found.")
+            logger.warning(f"Login attempt with non-existent username: {username} from IP: {request.META.get('REMOTE_ADDR')}")
+            messages.error(request, "Invalid credentials.")
             return render(request, 'accounts/login.html', {'form': form})
 
         if user.login_attempts >= max_attempts:
+            logger.warning(f"Login attempt on locked account: {username} from IP: {request.META.get('REMOTE_ADDR')}")
             messages.error(request, "Account locked after too many failed login attempts.")
             return render(request, 'accounts/login.html', {'form': form})
 
@@ -100,14 +114,16 @@ def login_view(request):
             user.login_attempts = 0
             user.save()
             login(request, auth_user)
+            logger.info(f"Successful login for user: {username} from IP: {request.META.get('REMOTE_ADDR')}")
             messages.success(request, "Login successful.")
             return redirect('add_customer')
         else:
             user.login_attempts += 1
             user.save()
             remaining = max_attempts - user.login_attempts
+            logger.warning(f"Failed login attempt {user.login_attempts}/{max_attempts} for user: {username} from IP: {request.META.get('REMOTE_ADDR')}")
             if remaining > 0:
-                messages.error(request, f"Invalid password. {remaining} attempts left.")
+                messages.error(request, f"Invalid credentials. {remaining} attempts left.")
             else:
                 messages.error(request, "Account locked after too many failed attempts.")
 
@@ -163,6 +179,7 @@ def add_customer_view(request):
         'customers': customers
     })
 
+@ratelimit(key='ip', rate='3/h', method='POST', block=True)
 def forgot_password_view(request):
     """Forgot password - step 1: enter email and receive token via email."""
     if request.method == 'POST':
@@ -173,9 +190,9 @@ def forgot_password_view(request):
             try:
                 user = SecureUser.objects.get(email=email)
 
-                # Generate random token using SHA-1
+                # Generate random token using SHA-256 (more secure than SHA-1)
                 random_value = secrets.token_hex(32)
-                token = hashlib.sha1(random_value.encode()).hexdigest()
+                token = hashlib.sha256(random_value.encode()).hexdigest()
 
                 PasswordResetToken.objects.create(
                     user=user,

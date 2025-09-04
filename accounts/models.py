@@ -58,7 +58,7 @@ class Customer(models.Model):
 
 class PasswordResetToken(models.Model):
     user = models.ForeignKey(SecureUser, on_delete=models.CASCADE)
-    token = models.CharField(max_length=64, unique=True)  # SHA-1 hash
+    token = models.CharField(max_length=64, unique=True)  # SHA-256 hash
     created_at = models.DateTimeField(auto_now_add=True)
     used = models.BooleanField(default=False)
     

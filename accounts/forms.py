@@ -1,11 +1,32 @@
 from django import forms
 import json
+import re
+from django.core.exceptions import ValidationError
 from .models import Customer
 
 class RegisterForm(forms.Form):
     username = forms.CharField(max_length=50)
     email = forms.EmailField()
     password = forms.CharField(widget=forms.PasswordInput())
+    
+    def clean_username(self):
+        username = self.cleaned_data.get('username')
+        if username:
+            # Allow only alphanumeric characters and underscores
+            if not re.match(r'^[a-zA-Z0-9_]+$', username):
+                raise ValidationError("Username can only contain letters, numbers, and underscores.")
+            # Prevent common malicious patterns
+            if any(pattern in username.lower() for pattern in ['script', 'admin', 'root', 'test']):
+                raise ValidationError("This username is not allowed.")
+        return username
+    
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if email:
+            # Additional email validation beyond Django's default
+            if len(email) > 254:  # RFC 5321 limit
+                raise ValidationError("Email address is too long.")
+        return email
 
 class ChangePasswordForm(forms.Form):
     old_password = forms.CharField(widget=forms.PasswordInput(), label="Old Password")
@@ -61,6 +82,48 @@ class CustomerForm(forms.ModelForm):
             'phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone'}),
             'address': forms.Textarea(attrs={'class': 'form-control', 'placeholder': 'Address', 'rows': 3}),
         }
+    
+    def clean_first_name(self):
+        first_name = self.cleaned_data.get('first_name')
+        if first_name:
+            # Allow only letters, spaces, and common punctuation
+            if not re.match(r'^[a-zA-Z\s\'\-\.]+$', first_name):
+                raise ValidationError("First name can only contain letters, spaces, apostrophes, hyphens, and periods.")
+            if len(first_name.strip()) < 1:
+                raise ValidationError("First name cannot be empty.")
+        return first_name.strip() if first_name else first_name
+    
+    def clean_last_name(self):
+        last_name = self.cleaned_data.get('last_name')
+        if last_name:
+            # Allow only letters, spaces, and common punctuation
+            if not re.match(r'^[a-zA-Z\s\'\-\.]+$', last_name):
+                raise ValidationError("Last name can only contain letters, spaces, apostrophes, hyphens, and periods.")
+            if len(last_name.strip()) < 1:
+                raise ValidationError("Last name cannot be empty.")
+        return last_name.strip() if last_name else last_name
+    
+    def clean_phone(self):
+        phone = self.cleaned_data.get('phone')
+        if phone:
+            # Allow only digits, spaces, parentheses, hyphens, and plus
+            if not re.match(r'^[\d\s\(\)\-\+]+$', phone):
+                raise ValidationError("Phone number can only contain digits, spaces, parentheses, hyphens, and plus sign.")
+            # Remove all non-digit characters for validation
+            digits_only = re.sub(r'[^\d]', '', phone)
+            if len(digits_only) < 7 or len(digits_only) > 15:
+                raise ValidationError("Phone number must contain 7-15 digits.")
+        return phone
+    
+    def clean_address(self):
+        address = self.cleaned_data.get('address')
+        if address:
+            # Basic sanitization - remove potential script tags
+            if '<script' in address.lower() or 'javascript:' in address.lower():
+                raise ValidationError("Address contains invalid content.")
+            if len(address.strip()) < 5:
+                raise ValidationError("Address must be at least 5 characters long.")
+        return address.strip() if address else address
 
 class ForgotPasswordForm(forms.Form):
     email = forms.EmailField(
