@@ -71,3 +71,16 @@ class PasswordResetToken(models.Model):
     
     class Meta:
         db_table = 'password_reset_tokens'
+
+
+class PasswordHistory(models.Model):
+    user = models.ForeignKey('SecureUser', on_delete=models.CASCADE, related_name='password_histories')
+    password_hash = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'password_history'
+        indexes = [models.Index(fields=['user', '-created_at'])]
+
+    def __str__(self):
+        return f"Password history for {self.user.username} at {self.created_at}"
