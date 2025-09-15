@@ -267,7 +267,7 @@ def forgot_password_view(request):
             try:
                 user = SecureUser.objects.get(email=email)
 
-                # Generate random token using SHA-256 (more secure than SHA-1)
+                # Generate secure random token
                 random_value = secrets.token_hex(32)
                 token = hashlib.sha256(random_value.encode()).hexdigest()
 
