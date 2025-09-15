@@ -17,5 +17,6 @@
     "Password123"
   ],
   "password_history": 3,
-  "login_attempts_limit": 3
+  "login_attempts_limit": 3,
+  "login_attempts_reset_minutes": 30
 }

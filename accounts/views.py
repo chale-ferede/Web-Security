@@ -18,6 +18,8 @@ from django.utils.html import escape
 from django.core.exceptions import ValidationError
 from django_ratelimit.decorators import ratelimit
 from django.contrib.auth.hashers import check_password
+from django.utils import timezone
+from datetime import timedelta
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -36,6 +38,40 @@ def secure_login_required(view_func):
 def load_config():
     with open("config.json", "r") as f:
         return json.load(f)
+
+
+def check_and_reset_login_attempts(user, config):
+    """
+    Check if enough time has passed to reset login attempts.
+    If so, reset the attempts and clear the reset time.
+    Returns True if the user is not locked out, False if still locked.
+    """
+    max_attempts = config.get("login_attempts_limit", 3)
+    reset_minutes = config.get("login_attempts_reset_minutes", 30)
+    
+    # If user hasn't exceeded max attempts, they're not locked
+    if user.login_attempts < max_attempts:
+        return True
+    
+    # If no reset time is set, this is the first time being locked
+    if not user.login_attempts_reset_time:
+        user.login_attempts_reset_time = timezone.now()
+        user.save()
+        logger.warning(f"Account locked for user: {user.username}. Reset time set.")
+        return False
+    
+    # Check if enough time has passed to reset attempts
+    reset_time = user.login_attempts_reset_time + timedelta(minutes=reset_minutes)
+    if timezone.now() >= reset_time:
+        # Reset attempts and clear reset time
+        user.login_attempts = 0
+        user.login_attempts_reset_time = None
+        user.save()
+        logger.info(f"Login attempts reset for user: {user.username} after timeout period.")
+        return True
+    
+    # Still locked out
+    return False
 
 def _enforce_password_history(user, new_password, history_limit):
     if history_limit <= 0:
@@ -135,15 +171,19 @@ def login_view(request):
             messages.error(request, "Invalid credentials.")
             return render(request, 'accounts/login.html', {'form': form})
 
-        if user.login_attempts >= max_attempts:
+        # Check if account is locked and if time-based reset should apply
+        if not check_and_reset_login_attempts(user, config):
+            reset_minutes = config.get("login_attempts_reset_minutes", 30)
             logger.warning(f"Login attempt on locked account: {username} from IP: {request.META.get('REMOTE_ADDR')}")
-            messages.error(request, "Account locked after too many failed login attempts.")
+            messages.error(request, f"Account locked after too many failed login attempts. Please try again in {reset_minutes} minutes or contact support.")
             return render(request, 'accounts/login.html', {'form': form})
 
         auth_user = authenticate(request, username=username, password=password)
 
         if auth_user is not None:
+            # Reset login attempts and reset time on successful login
             user.login_attempts = 0
+            user.login_attempts_reset_time = None
             user.save()
             login(request, auth_user)
             logger.info(f"Successful login for user: {username} from IP: {request.META.get('REMOTE_ADDR')}")

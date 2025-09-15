@@ -26,6 +26,7 @@ class SecureUser(AbstractBaseUser, PermissionsMixin):
     username = models.CharField(max_length=50, unique=True)
     email = models.EmailField(unique=True)
     login_attempts = models.IntegerField(default=0)
+    login_attempts_reset_time = models.DateTimeField(null=True, blank=True)
 
     # Required for Django admin & authentication
     is_active = models.BooleanField(default=True)
