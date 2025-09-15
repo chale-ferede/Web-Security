@@ -1,25 +1,20 @@
-## Web-Security-v1 (Django) — Setup, Usage, and SQLi Demo
+## Web-Security-secure (Django) — Setup, Usage, and SQLi Demo
 
 ### Prerequisites
 
 - Python 3.10+ (tested with 3.11)
 - Windows PowerShell or any shell (instructions include Windows-specific commands)
 
-### Extract the project
-
-1. **Unzip the file** to your desired location (e.g., Desktop)
-2. **Navigate to the project folder:**
-
 Windows (PowerShell):
 
 ```powershell
-cd "C:\Users\<YOUR-USERNAME>\Desktop\Web-Security-v1"
+cd "C:\Users\<YOUR-USERNAME>\Desktop\Web-Security-secure"
 ```
 
 macOS/Linux:
 
 ```bash
-cd ~/Desktop/Web-Security-v1
+cd ~/Desktop/Web-Security-secure
 ```
 
 ### Create and activate a virtual environment
