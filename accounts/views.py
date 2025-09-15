@@ -16,7 +16,6 @@ from django.conf import settings
 from django.db import IntegrityError
 from django.utils.html import escape
 from django.core.exceptions import ValidationError
-from django_ratelimit.decorators import ratelimit
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from datetime import timedelta
@@ -108,7 +107,6 @@ def is_valid_password(password, config):
         return False
     return True
 
-@ratelimit(key='ip', rate='3/h', method='POST', block=True)
 def register_view(request):
     config = load_config()
 
@@ -150,7 +148,6 @@ def register_view(request):
 
     return render(request, 'accounts/register.html', {'form': form})
 
-@ratelimit(key='ip', rate='5/m', method='POST', block=True)
 def login_view(request):
     config = load_config()
     max_attempts = config.get("login_attempts_limit", 3)
@@ -260,7 +257,6 @@ def add_customer_view(request):
         'customers': customers
     })
 
-@ratelimit(key='ip', rate='3/h', method='POST', block=True)
 def forgot_password_view(request):
     """Forgot password - step 1: enter email and receive token via email."""
     if request.method == 'POST':

@@ -134,12 +134,12 @@ AUTH_USER_MODEL = 'accounts.SecureUser'
 
 # Email settings - SMTP backend for real email sending
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@comunication-ltd.com')
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'comunication.ltd.test123@gmail.com'
+EMAIL_HOST_PASSWORD = 'yytx bzjd hrji gnzz'
+DEFAULT_FROM_EMAIL = 'noreply@comunication-ltd.com'
 
 # Security Headers
 SECURE_BROWSER_XSS_FILTER = True
