@@ -37,8 +37,16 @@ source venv/bin/activate
 
 This project uses Django 4.2.x and standard Django dependencies. If you have a `requirements.txt`, install it directly:
 
+Windows (PowerShell):
+
 ```powershell
 pip install -r requirements.txt
+```
+
+macOS/Linux:
+
+```bash
+pip3 install -r requirements.txt
 ```
 
 ### Features
@@ -57,20 +65,30 @@ The `config.json` controls min length, required character classes, blocked passw
 
 ### Apply migrations
 
+Windows (PowerShell):
+
 ```powershell
 python manage.py migrate
 ```
 
-Create an admin superuser (optional):
+macOS/Linux:
 
-```powershell
-python manage.py createsuperuser
+```bash
+python3 manage.py migrate
 ```
 
 ### Run the development server
 
+Windows (PowerShell):
+
 ```powershell
 python manage.py runserver
+```
+
+macOS/Linux:
+
+```bash
+python3 manage.py runserver
 ```
 
 Open the app at `http://127.0.0.1:8000/`
