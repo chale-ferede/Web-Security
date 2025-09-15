@@ -17,12 +17,13 @@ from django.db import IntegrityError
 from django.utils.html import escape
 from django.core.exceptions import ValidationError
 from django_ratelimit.decorators import ratelimit
+from django.contrib.auth.hashers import check_password
 
 # Set up logging
 logger = logging.getLogger(__name__)
 
 from .forms import RegisterForm, LoginForm, ChangePasswordForm, CustomerForm, ForgotPasswordForm, ResetPasswordForm
-from .models import SecureUser, Customer, PasswordResetToken
+from .models import SecureUser, Customer, PasswordResetToken, PasswordHistory
 
 def secure_login_required(view_func):
     @wraps(view_func)
@@ -35,6 +36,26 @@ def secure_login_required(view_func):
 def load_config():
     with open("config.json", "r") as f:
         return json.load(f)
+
+def _enforce_password_history(user, new_password, history_limit):
+    if history_limit <= 0:
+        return True
+    recent = PasswordHistory.objects.filter(user=user).order_by('-created_at')[:history_limit]
+    for item in recent:
+        if check_password(new_password, item.password_hash):
+            return False
+    return True
+
+def _append_password_history(user, history_limit):
+    if history_limit <= 0:
+        return
+    PasswordHistory.objects.create(user=user, password_hash=user.password)
+    extras = PasswordHistory.objects.filter(user=user).order_by('-created_at')[history_limit:]
+    if extras:
+        PasswordHistory.objects.filter(id__in=[e.id for e in extras]).delete()
+
+
+
 
 def is_valid_password(password, config):
     if len(password) < config["password_min_length"]:
@@ -67,11 +88,22 @@ def register_view(request):
                 return render(request, 'accounts/register.html', {'form': form})
 
             try:
-                SecureUser.objects.create_user(
+                user = SecureUser.objects.create_user(
                     username=username,
                     email=email,
                     password=password
                 )
+
+                try:
+                    history_limit = int(load_config().get("password_history", 0) or 0)
+                    if history_limit > 0:
+                        PasswordHistory.objects.create(user=user, password_hash=user.password)
+                except Exception:
+                    pass
+
+                messages.success(request, "User registered successfully. Please log in.")
+                return redirect('login')
+
                 messages.success(request, "User registered successfully. Please log in.")
                 return redirect('login')
             except IntegrityError:
@@ -149,8 +181,17 @@ def change_password_view(request):
                 messages.error(request, "New password does not meet security requirements.")
                 return render(request, 'accounts/change_password.html', {'form': form})
 
+            config = load_config()
+            history_limit = int(config.get("password_history", 0) or 0)
+            if history_limit > 0 and not _enforce_password_history(user, new_password, history_limit):
+                messages.error(request, f"New password cannot match your last {history_limit} passwords.")
+                return render(request, 'accounts/change_password.html', {'form': form})
+
             user.set_password(new_password)
             user.save()
+
+            if history_limit > 0:
+                _append_password_history(user, history_limit)
 
             logout(request)
 
@@ -240,8 +281,19 @@ def reset_password_view(request):
                     return redirect('forgot_password')
 
                 user = reset_token.user
+
+                config = load_config()
+                history_limit = int(config.get("password_history", 0) or 0)
+                if history_limit > 0 and not _enforce_password_history(user, new_password, history_limit):
+                    messages.error(request, f"New password cannot match your last {history_limit} passwords.")
+                    return render(request, 'accounts/reset_password.html', {'form': form})
+
                 user.set_password(new_password)
                 user.save()
+
+                if history_limit > 0:
+                    _append_password_history(user, history_limit)
+
 
                 reset_token.used = True
                 reset_token.save()
